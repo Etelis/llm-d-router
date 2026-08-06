@@ -77,6 +77,7 @@ const (
 	inlineConfiguration       = "configuration"
 	configurationFile         = "configuration-file"
 	tracingFlag               = "tracing"
+	debugPprofPort            = "debug-pprof-port"
 
 	// Environment variables
 	envInferencePool           = "INFERENCE_POOL"
@@ -121,6 +122,7 @@ type yamlConfiguration struct {
 	PrefillRetryBackoff     string   `json:"prefill-retry-backoff,omitempty"`
 	DecodeChunkSize         int      `json:"decode-chunk-size,omitempty"`
 	Tracing                 *bool    `json:"tracing,omitempty"`
+	DebugPprofPort          int      `json:"debug-pprof-port,omitempty"`
 }
 
 // Options holds the CLI-facing configuration for the pd-sidecar proxy.
@@ -214,6 +216,7 @@ func NewOptions() *Options {
 			PoolGroup:               routing.InferencePoolAPIGroup,
 			DecodeChunkSize:         0,
 			Tracing:                 false,
+			DebugPprofPort:          0,
 			// MoRI-IO defaults: off, preserving existing NIXLv2 behaviour.
 			// Port defaults match vLLM's MoRI-IO connector defaults.
 			MoRIIOWriteMode:            false,
@@ -269,6 +272,8 @@ func (opts *Options) AddFlags(fs *pflag.FlagSet) {
 	fs.StringVar(&opts.PoolGroup, poolGroup, opts.PoolGroup, "group of the InferencePool this Endpoint Picker is associated with.")
 	fs.IntVar(&opts.DecodeChunkSize, decodeChunkSize, opts.DecodeChunkSize, "enables chunked decode mode when > 0; value is the token budget per chunk. For best performance should be a multiple of the block size.")
 	fs.BoolVar(&opts.Tracing, tracingFlag, opts.Tracing, "Enable OpenTelemetry tracing")
+	fs.IntVar(&opts.DebugPprofPort, debugPprofPort, opts.DebugPprofPort,
+		"serve net/http/pprof on this port (localhost use only); 0 disables")
 
 	// MoRI-IO WRITE-mode flags. Only meaningful with --kv-connector=nixlv2
 	// against vLLM engines running MoRI-IO in WRITE mode.
@@ -742,6 +747,9 @@ func (opts *Options) mergeYAMLConfiguration(cfg yamlConfiguration) {
 	}
 	if cfg.Tracing != nil && !opts.isFlagSet(tracingFlag) {
 		opts.Tracing = *cfg.Tracing
+	}
+	if cfg.DebugPprofPort != 0 && !opts.isFlagSet(debugPprofPort) {
+		opts.DebugPprofPort = cfg.DebugPprofPort
 	}
 }
 
