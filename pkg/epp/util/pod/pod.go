@@ -17,6 +17,8 @@ limitations under the License.
 package pod
 
 import (
+	"time"
+
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -33,4 +35,18 @@ func IsPodReady(pod *corev1.Pod) bool {
 		}
 	}
 	return false
+}
+
+// ReadyTransitionTime returns when the pod's PodReady condition last
+// transitioned to True, or the zero time if the pod is not ready.
+func ReadyTransitionTime(pod *corev1.Pod) time.Time {
+	for _, condition := range pod.Status.Conditions {
+		if condition.Type == corev1.PodReady {
+			if condition.Status == corev1.ConditionTrue {
+				return condition.LastTransitionTime.Time
+			}
+			break
+		}
+	}
+	return time.Time{}
 }
