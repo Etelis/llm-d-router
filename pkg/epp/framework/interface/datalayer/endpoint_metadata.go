@@ -19,6 +19,7 @@ package datalayer
 import (
 	"fmt"
 	"maps"
+	"time"
 
 	"k8s.io/apimachinery/pkg/types"
 )
@@ -43,6 +44,10 @@ type EndpointMetadata struct {
 	// RankIndex is this endpoint's position in the pool's TargetPorts,
 	// identifying the pod-local rank in multi-port deployments.
 	RankIndex int
+	// ReadySince is when the endpoint's pod last transitioned to Ready.
+	// Zero for discovery sources that do not track readiness (e.g. file
+	// discovery).
+	ReadySince time.Time
 }
 
 // String returns a string representation of the endpoint.
@@ -73,6 +78,7 @@ func (epm *EndpointMetadata) Clone() *EndpointMetadata {
 		MetricsHost: epm.MetricsHost,
 		Labels:      clonedLabels,
 		RankIndex:   epm.RankIndex,
+		ReadySince:  epm.ReadySince,
 	}
 }
 
@@ -89,6 +95,7 @@ func (epm *EndpointMetadata) Equal(other *EndpointMetadata) bool {
 		epm.Port == other.Port &&
 		epm.MetricsHost == other.MetricsHost &&
 		epm.RankIndex == other.RankIndex &&
+		epm.ReadySince.Equal(other.ReadySince) &&
 		maps.Equal(epm.Labels, other.Labels)
 }
 

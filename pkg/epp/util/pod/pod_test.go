@@ -123,3 +123,58 @@ func TestIsPodReady(t *testing.T) {
 		})
 	}
 }
+
+func TestReadyTransitionTime(t *testing.T) {
+	transition := metav1.NewTime(time.Now().Add(-time.Minute))
+
+	tests := []struct {
+		name     string
+		pod      *corev1.Pod
+		expected time.Time
+	}{
+		{
+			name: "Pod with Ready condition True",
+			pod: &corev1.Pod{
+				Status: corev1.PodStatus{
+					Conditions: []corev1.PodCondition{
+						{
+							Type:               corev1.PodReady,
+							Status:             corev1.ConditionTrue,
+							LastTransitionTime: transition,
+						},
+					},
+				},
+			},
+			expected: transition.Time,
+		},
+		{
+			name: "Pod with Ready condition False",
+			pod: &corev1.Pod{
+				Status: corev1.PodStatus{
+					Conditions: []corev1.PodCondition{
+						{
+							Type:               corev1.PodReady,
+							Status:             corev1.ConditionFalse,
+							LastTransitionTime: transition,
+						},
+					},
+				},
+			},
+			expected: time.Time{},
+		},
+		{
+			name:     "Pod with no conditions",
+			pod:      &corev1.Pod{},
+			expected: time.Time{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := ReadyTransitionTime(tt.pod)
+			if !result.Equal(tt.expected) {
+				t.Errorf("ReadyTransitionTime() = %v, want %v", result, tt.expected)
+			}
+		})
+	}
+}
