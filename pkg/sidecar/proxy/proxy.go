@@ -237,6 +237,10 @@ type Config struct {
 
 	// Tracing enables OpenTelemetry tracing.
 	Tracing bool
+
+	// DebugPprofPort serves net/http/pprof on 127.0.0.1:<port> when > 0.
+	// Localhost use only (kubectl exec / port-forward); 0 disables.
+	DebugPprofPort int
 	// MoRIIOWriteMode enables MoRI-IO WRITE-mode: the sidecar populates the
 	// prefill leg's kv_transfer_params so the prefill engine pushes KV to decode
 	// via RDMA Write. Only meaningful with --kv-connector=nixlv2.
@@ -400,6 +404,8 @@ func (s *Server) Start(ctx context.Context) error {
 
 	// Configure handlers
 	s.handler = s.createRoutes()
+
+	s.startDebugPprof(ctx)
 
 	grp, ctx := errgroup.WithContext(ctx)
 	if err := s.startDataParallel(ctx, grp); err != nil {

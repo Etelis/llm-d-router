@@ -11,7 +11,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/http/pprof"
 	"net/url"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -134,6 +136,40 @@ func (s *Server) startHTTP(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// startDebugPprof serves net/http/pprof on localhost when DebugPprofPort is
+// configured. It uses its own mux and listener so the proxy's serving mux is
+// untouched; listen failure is logged, never fatal — a debug aid must not
+// take the proxy down.
+func (s *Server) startDebugPprof(ctx context.Context) {
+	if s.config.DebugPprofPort <= 0 {
+		return
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/debug/pprof/", pprof.Index)
+	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
+
+	server := &http.Server{
+		Addr:              net.JoinHostPort("127.0.0.1", strconv.Itoa(s.config.DebugPprofPort)),
+		Handler:           mux,
+		ReadHeaderTimeout: 30 * time.Second,
+	}
+
+	go func() {
+		<-ctx.Done()
+		_ = server.Close()
+	}()
+	go func() {
+		s.logger.Info("debug pprof serving", "addr", server.Addr)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			s.logger.Error(err, "debug pprof server failed")
+		}
+	}()
 }
 
 // Passthrough decoder handler
